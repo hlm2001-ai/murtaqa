@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Murtaqa Interactive</title>
+<meta name="claude:search" content="An interactive presentation of the Murtaqa student center: a live 3D model of the stepped building and its site that visitors orbit and zoom, guided by numbered chapters that fly the camera to the atrium, amphitheatre, events pavilion and rose-arch garden. Each chapter can switch to a golden-hour render, a sun slider moves the light, and an identity panel shows the logo, colours and pattern. Like an architecture competition microsite or 3D walkthrough.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300..600&family=Crimson+Text:ital@0;1&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: architecture jury presentation, warm and confident.
+   IDEA: the building's own sign and facade pattern frame a live model like a printed presentation board.
+   PICTURE: the live 3D building, edge to edge, guided by chapters.
+   COLOUR+TYPE: Murtaqa maroon, sand cream, concrete; Montserrat titles, Crimson Text italic subtitles, Inter text.
+   LAYOUT: maroon chapter rail left, live stage right with the caption band beneath it, never over the model; stacks on phones. */
+:root{color-scheme:light;--m:#5C0E19;--d:#3D0A11;--cr:#ECE2CF;--pa:#F6F1E8;--co:#B0ADA8;--ol:#7F8C48;--ink:#2A2422;--soft:#5A4E48}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--m);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--cr);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{display:grid;grid-template-columns:340px minmax(0,1fr);height:100vh;height:100dvh}
+.rail{position:relative;background:var(--m);color:var(--cr);display:flex;flex-direction:column;padding:26px 24px 20px 34px;overflow:auto}
+.rail::before{content:"";position:absolute;left:0;top:0;bottom:0;width:12px;background:url(img/pattern_tall.svg) center/cover}
+.logo{width:230px;margin:4px 0 22px}
+.logo img{width:100%;display:block}
+.rail h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.kick{font-family:Montserrat,sans-serif;font-weight:300;font-size:13px;letter-spacing:.24em;text-transform:uppercase;color:#d9c9b2;margin:0 0 18px}
+ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+ol button{width:100%;display:flex;align-items:center;gap:14px;padding:10px 12px;min-height:44px;border:0;border-radius:8px;background:transparent;color:var(--cr);text-align:left}
+ol button:hover{background:rgba(236,226,207,.08)}
+ol button.on{background:var(--cr);color:var(--m)}
+ol .n{font-family:Montserrat,sans-serif;font-weight:600;font-size:14px;width:24px;opacity:.85}
+ol .tt{font-family:Montserrat,sans-serif;font-weight:500;font-size:14px;letter-spacing:.06em;text-transform:uppercase}
+.tools{margin-top:auto;padding-top:18px;display:flex;flex-wrap:wrap;gap:8px}
+.tools button{height:40px;padding:0 14px;border-radius:8px;border:1px solid rgba(236,226,207,.35);background:transparent;color:var(--cr);font-size:13px;font-weight:600}
+.tools button.on,.tools button:hover{background:var(--cr);color:var(--m)}
+.sunrow{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:13px}
+.sunrow input{flex:1;accent-color:#d98e5a}
+.sunrow output{font-family:Montserrat,sans-serif;font-weight:600;width:64px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tb{height:32px;padding:0 10px;border-radius:7px;border:1px solid rgba(236,226,207,.35);background:transparent;color:var(--cr);font-size:12px;font-weight:600}
+.tb:hover{background:var(--cr);color:var(--m)}
+</style>
+<div class="app">
+<aside class="rail">
+  <h1>Murtaqa students center</h1>
+  <div class="logo"><img src="img/logo_cream.svg" alt="Murtaqa, students center"></div>
+  <p class="kick">Interactive presentation</p>
+  <ol id="chlist" aria-label="Chapters"></ol>
+  <div class="tools">
+    <button id="play">Play tour</button>
+    <button id="idbtn">Identity</button>
+    <button id="galbtn">Renders</button>
+    <button id="spin" aria-label="Auto-rotate 360">360°</button>
+    <button id="fs" aria-label="Full screen">Full screen</button>
+  </div>
+  <div class="sunrow"><label for="tod">Sun</label><input type="range" id="tod" min="6" max="19" step="0.05" value="18.1"><output id="todv">6:06 pm</output></div>
+  <div class="sunrow"><button class="tb" data-t="12.5">Noon</button><button class="tb" data-t="16.5">Afternoon</button><button class="tb" data-t="18.2">Sunset</button></div>
+  <p class="hint">Drag to orbit · scroll to zoom · ← → chapters</p>
+</aside>
+
+<style>
+.stage{position:relative;overflow:hidden;background:#cdbfa9;touch-action:none}
+.stage canvas{display:block;width:100%;height:100%}
+.load{position:absolute;inset:0;display:grid;place-items:center;background:var(--m);color:var(--cr);z-index:6;transition:opacity .6s}
+.load.done{opacity:0;pointer-events:none}
+.load div{width:min(320px,80%);text-align:center}
+.load img{width:220px;margin:0 auto 22px;display:block}
+.load i{display:block;height:3px;background:rgba(236,226,207,.2);border-radius:2px;overflow:hidden}
+.load i s{display:block;height:100%;width:0;background:var(--cr);transition:width .2s}
+.load small{display:block;margin-top:10px;opacity:.75;font-size:13px}
+.msg{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:24px;background:var(--m);color:var(--cr);z-index:7}
+.still{position:absolute;inset:0;opacity:0;transition:opacity .6s;pointer-events:none;z-index:2}
+.still.on{opacity:1}
+.still img{width:100%;height:100%;object-fit:cover;display:block}
+.view{display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;min-width:0}
+.card{background:var(--pa);border-top:5px solid var(--m);padding:16px 26px 16px;display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1.4fr) auto;grid-template-areas:"no tt cap row" "no sub cap row";gap:2px 26px;align-items:center}
+.card .no{grid-area:no;font-family:Montserrat,sans-serif;font-weight:600;font-size:40px;line-height:1;color:var(--m)}
+.card h2{grid-area:tt;margin:0;font-family:Montserrat,sans-serif;font-weight:500;font-size:18px;letter-spacing:.1em;text-transform:uppercase;color:var(--d);align-self:end}
+.card .sub{grid-area:sub;margin:0;font-family:'Crimson Text',serif;font-style:italic;font-size:20px;color:#7a5a50;align-self:start}
+.card p.cap{grid-area:cap;margin:0;font-size:15px;color:var(--soft)}
+.card .row{grid-area:row;display:flex;gap:8px;align-items:center}
+.card .row button{height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--m);background:transparent;color:var(--m);font-size:13px;font-weight:600;white-space:nowrap}
+.card .row button.on,.card .row button:hover{background:var(--m);color:var(--pa)}
+.hint{font-size:12px;color:#d9c9b2;margin:12px 0 0}
+@media(max-width:1100px){.card{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"no tt row" "no sub row" "cap cap cap";gap:4px 18px}.card p.cap{margin-top:8px}}
+</style>
+<main class="view">
+  <div class="stage" id="stage">
+    <div class="load" id="load"><div><img src="img/logo_cream.svg" alt=""><i><s id="bar"></s></i><small id="lt">Loading the 3D model…</small></div></div>
+    <div class="msg" id="msg"></div>
+    <div class="still" id="stillwrap"><img id="still" alt="Render of this chapter"></div>
+  </div>
+  <div class="card" aria-live="polite">
+    <div class="no" id="cno">01</div>
+    <h2 id="ctt"></h2>
+    <p class="sub" id="csub"></p>
+    <p class="cap" id="ccap"></p>
+    <div class="row"><button id="rendbtn">Show render</button><button id="prev" aria-label="Previous chapter">←</button><button id="next" aria-label="Next chapter">→</button></div>
+  </div>
+</main>
+</div>
+
+<style>
+.ident{position:fixed;inset:0;z-index:20;background:rgba(61,10,17,.6);display:none;place-items:center;padding:24px}
+.ident.on{display:grid}
+.idbox{position:relative;width:min(1080px,100%);max-height:calc(100vh - 48px);overflow:auto;background:var(--pa);padding:34px 36px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:30px}
+.idbox h2{grid-column:1/-1;margin:0;font-family:Montserrat,sans-serif;font-weight:500;letter-spacing:.2em;font-size:16px;color:var(--d)}
+.idlogo{background:var(--cr);display:grid;place-items:center;padding:40px 30px;gap:20px}
+.idlogo img{width:80%}
+.idlogo .mk{width:48px}
+.iddark{background:var(--m);display:grid;place-items:center;padding:24px;margin-top:14px}
+.iddark img{width:55%}
+.lbl{font-family:Montserrat,sans-serif;font-weight:500;font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:#7a5a50;margin:0 0 8px}
+.sw{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:20px}
+.sw div{height:76px;padding:8px 10px;display:flex;flex-direction:column;justify-content:flex-end;font-size:13px;line-height:1.3}
+.ty{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:20px}
+.ty div{border-top:1px solid #c9bfb2;padding-top:8px;font-size:13px;color:#7a6f68}
+.ty b{display:block;font-weight:500;color:var(--d)}
+.pat{height:90px;background:url(img/pattern_maroon.svg) center/cover}
+.idclose{position:absolute;right:14px;top:12px;width:44px;height:44px;border-radius:50%;border:0;background:var(--m);color:var(--pa);font-size:20px}
+@media(max-width:820px),(orientation:portrait){
+.app{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+.rail{padding:10px 14px 8px 24px;max-height:none;overflow:visible;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"logo tools" "ch ch" "sun sun";gap:8px 12px;align-items:center}
+.logo{grid-area:logo;width:120px;margin:0}
+.kick,.hint,.sunrow+.sunrow{display:none}
+ol{grid-area:ch;flex-direction:row;overflow-x:auto;gap:6px;scrollbar-width:none;padding-bottom:2px}
+ol::-webkit-scrollbar{display:none}
+ol li{flex:none}ol button{width:auto;white-space:nowrap;min-height:38px;padding:6px 10px;gap:8px;border:1px solid rgba(236,226,207,.22)}
+ol .tt{font-size:12px}ol .n{font-size:12px;width:auto}
+.tools{grid-area:tools;margin:0;padding:0;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-end;scrollbar-width:none}
+.tools::-webkit-scrollbar{display:none}
+.tools button{height:34px;padding:0 10px;font-size:12px;white-space:nowrap;flex:none}
+.sunrow{grid-area:sun;margin:0}
+.card{padding:10px 16px 12px;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"no tt" "no sub" "cap cap" "row row";gap:2px 14px}
+.card .no{font-size:28px}.card h2{font-size:14px}.card .sub{font-size:16px}
+.card p.cap{font-size:13.5px;margin-top:4px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.card .row{margin-top:6px}.card .row button{flex:1;height:40px}
+.still img{object-fit:contain;background:#e9e2d6}
+.idbox{grid-template-columns:1fr}}
+@media(max-width:560px){.rail{grid-template-columns:minmax(0,1fr);grid-template-areas:"logo" "tools" "ch" "sun";padding-top:8px}.logo{width:104px}.tools{justify-content:flex-start}.tools #fs{display:none}.card .row button{padding:0 10px}}
+</style>
+<div class="ident" id="ident" role="dialog" aria-label="Visual identity">
+  <div class="idbox">
+    <button class="idclose" id="idclose" aria-label="Close">×</button>
+    <h2>VISUAL IDENTITY</h2>
+    <div>
+      <div class="idlogo"><img src="img/logo_maroon.svg" alt="Murtaqa logo in maroon"><img class="mk" src="img/mark.svg" alt="Murtaqa mark: a triangle with a triangular perforation"></div>
+      <div class="iddark"><img src="img/logo_cream.svg" alt="Murtaqa logo in cream on maroon"></div>
+    </div>
+    <div>
+      <p class="lbl">Colour</p>
+      <div class="sw">
+        <div style="background:#5C0E19;color:#F4ECE0">Murtaqa Maroon<br>#5C0E19</div>
+        <div style="background:#3D0A11;color:#F4ECE0">Deep Maroon<br>#3D0A11</div>
+        <div style="background:#ECE2CF;color:#3D0A11">Sand Cream<br>#ECE2CF</div>
+        <div style="background:#B0ADA8;color:#2A2422">Concrete<br>#B0ADA8</div>
+        <div style="background:#7F8C48;color:#F6F1E8">Olive Garden<br>#7F8C48</div>
+        <div style="background:#D98E5A;color:#2A2422">Sunset<br>#D98E5A</div>
+      </div>
+      <p class="lbl">Typography</p>
+      <div class="ty"><div><b style="font-family:Montserrat;font-size:20px;letter-spacing:.08em">MONTSERRAT</b>Titles</div><div><b style="font-family:'Crimson Text';font-style:italic;font-size:22px;font-weight:400;color:#5C0E19">Crimson Text</b>Subtitles</div><div><b style="font-family:Inter;font-size:20px">Inter</b>Body text</div></div>
+      <p class="lbl">Pattern</p>
+      <div class="pat" role="img" aria-label="Maroon triangle pattern"></div>
+      <p style="font-size:13px;color:#6b605b;margin:12px 0 0">The logo is the sign on the atrium itself; the mark and the pattern come from the facade’s perforated triangular panels.</p>
+    </div>
+  </div>
+</div>
+
+
+<div class="ident" id="gal" role="dialog" aria-label="Building renders">
+  <div class="galbox">
+    <button class="idclose" id="galclose" aria-label="Close">×</button>
+    <h2>THE BUILDING</h2>
+    <figure><img id="galimg" alt=""><figcaption id="galcap"></figcaption></figure>
+    <div class="galrow"><button id="galprev" aria-label="Previous render">←</button><div class="thumbs" id="thumbs"></div><button id="galnext" aria-label="Next render">→</button></div>
+  </div>
+</div>
+<style>
+.galbox{position:relative;width:min(1240px,100%);max-height:calc(100vh - 48px);overflow:auto;background:var(--pa);padding:30px 34px 24px;display:flex;flex-direction:column;gap:14px}
+.galbox h2{margin:0;font-family:Montserrat,sans-serif;font-weight:500;letter-spacing:.2em;font-size:16px;color:var(--d)}
+.galbox figure{margin:0}
+.galbox figure img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#e9e2d6}
+.galbox figcaption{margin-top:10px;font-size:14px;color:#5d524c}
+.galbox figcaption b{font-family:Montserrat,sans-serif;font-weight:600;letter-spacing:.08em;color:var(--m);margin-right:10px}
+.galrow{display:flex;align-items:center;gap:10px}
+.galrow>button{flex:none;width:44px;height:44px;border-radius:8px;border:1px solid var(--m);background:transparent;color:var(--m);font-size:16px}
+.galrow>button:hover{background:var(--m);color:var(--pa)}
+.thumbs{flex:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.thumbs button{padding:0;border:2px solid transparent;border-radius:6px;overflow:hidden;background:none;cursor:pointer}
+.thumbs button.on{border-color:var(--m)}
+.thumbs img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+@media(max-width:820px){.galbox{padding:22px 16px 16px}.thumbs{grid-template-columns:repeat(5,minmax(44px,1fr))}}
+</style>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+{
+const $ = id => document.getElementById(id);
+const stage = $('stage');
+const fail = t => { const m = $('msg'); m.textContent = t; m.style.display = 'grid'; };
+if (!('DecompressionStream' in window)) { fail('This browser is too old to open the 3D model. Please use a recent Chrome, Edge, Safari or Firefox.'); throw 0; }
+
+const mobile = matchMedia('(max-width:700px)').matches;
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.5 : 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.55;
+stage.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, 1, 0.3, 12000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.07;
+controls.maxPolarAngle = Math.PI * 0.495; controls.minDistance = 4; controls.maxDistance = 1400;
+controls.autoRotate = true; controls.autoRotateSpeed = 0.6;
+
+const pm = new THREE.PMREMGenerator(renderer);
+scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.35;
+
+const skyTex = new THREE.TextureLoader().load('img/sky.jpg');
+skyTex.colorSpace = THREE.SRGBColorSpace; skyTex.wrapS = THREE.MirroredRepeatWrapping; skyTex.wrapT = THREE.ClampToEdgeWrapping;
+skyTex.repeat.set(4, 1.04); skyTex.offset.set(0, -0.04);
+const skyGeo = new THREE.SphereGeometry(9000, 64, 32, 0, Math.PI * 2, 0, Math.PI * 0.5);
+{ const uv = skyGeo.attributes.uv, pos = skyGeo.attributes.position;
+  for (let i = 0; i < uv.count; i++) { const y = pos.getY(i) / 9000; uv.setY(i, Math.min(1, Math.asin(Math.max(0, y)) / (Math.PI / 2) * 1.35)); } }
+const skyMat = new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false });
+const sky = new THREE.Mesh(skyGeo, skyMat); sky.renderOrder = -1; scene.add(sky);
+const skyLow = new THREE.Mesh(new THREE.SphereGeometry(8990, 48, 16, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5), new THREE.MeshBasicMaterial({ color: 0xc9cbcd, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }));
+scene.add(skyLow);
+scene.background = new THREE.Color(0xc9cbcd);
+
+const hemi = new THREE.HemisphereLight(0xdde3ea, 0xa99a86, 0.8); scene.add(hemi);
+const sunL = new THREE.DirectionalLight(0xffffff, 3); sunL.castShadow = true;
+sunL.shadow.mapSize.set(mobile ? 2048 : 4096, mobile ? 2048 : 4096);
+sunL.shadow.bias = -0.0004; sunL.shadow.normalBias = 0.04;
+scene.add(sunL, sunL.target);
+scene.fog = new THREE.Fog(0xc9cbcd, 600, 3600);
+
+const resize = () => { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = camera.aspect < 1 ? Math.min(72, 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(45) / 2) / camera.aspect * 0.85))) : 45; camera.updateProjectionMatrix(); };
+const ro = new ResizeObserver(resize); ro.observe(stage); resize();
+
+let C = new THREE.Vector3(), B = null;
+
+function setSun(h) {
+  const t = (h - 6) / 13, el = Math.max(-0.08, Math.sin(t * Math.PI)) * THREE.MathUtils.degToRad(64) + 0.02;
+  const phi = -Math.PI * t;
+  const d = new THREE.Vector3(Math.cos(el) * Math.cos(phi), Math.sin(el), Math.cos(el) * Math.sin(phi));
+  const k = THREE.MathUtils.smoothstep(THREE.MathUtils.radToDeg(el), 2, 35);
+  sunL.color.setRGB(1, 0.62 + 0.36 * k, 0.38 + 0.58 * k);
+  sunL.intensity = 0.5 + 2.0 * THREE.MathUtils.smoothstep(THREE.MathUtils.radToDeg(el), 0, 18);
+  hemi.intensity = 0.35 + 0.45 * k;
+  renderer.toneMappingExposure = 0.42 + 0.16 * k;
+  const sk = 0.55 + 0.45 * k; skyMat.color.setRGB(sk * 1.0, sk * (0.9 + 0.1 * k), sk * (0.82 + 0.18 * k));
+  scene.fog.color.setRGB(0.79 * sk, 0.8 * sk * (0.94 + 0.06 * k), 0.81 * sk * (0.88 + 0.12 * k)); skyLow.material.color.copy(scene.fog.color); scene.background.copy(scene.fog.color);
+  sunL.position.copy(C).addScaledVector(d, 160); sunL.target.position.copy(C);
+  const hr = Math.floor(h), mn = Math.round((h - hr) * 60) % 60, ap = hr >= 12 ? 'pm' : 'am';
+  $('todv').textContent = `${((hr + 11) % 12) + 1}:${String(mn).padStart(2, '0')} ${ap}`;
+}
+$('tod').addEventListener('input', e => setSun(+e.target.value));
+document.querySelectorAll('.tb').forEach(b => b.onclick = () => { $('tod').value = b.dataset.t; setSun(+b.dataset.t); });
+
+const CH = [
+ { t: 'Main Entrance', s: 'Steps, ramp and burgundy triangles', c: 'The wide steps and the ramp with its burgundy rail rise to a stone platform in front of the entrance door, under burgundy triangles on the wall and the atrium screen above.', img: 'img/entrance_court.jpg', eye: [-9, 3.2, -48], tgt: [-9, 2.6, -34] },
+ { t: 'Approach from the Street', s: 'Stepped volumes around a glass heart', c: 'Stepped volumes wrapped in burgundy and white triangular panels, with the burgundy sculpture beside the entrance.', img: 'img/r02_street.jpg', eye: [28, 4, -74], tgt: [-8, 8, -34] },
+ { t: 'The Atrium', s: 'Where the name meets the pattern', c: 'Burgundy and white triangular panels, each with a triangular opening, climb across the atrium glass in front of the stairs.', img: 'img/r04_atrium.jpg', eye: [-5, 13, -50], tgt: [-9.5, 10.5, -27] },
+ { t: 'Events Pavilion', s: 'Burgundy frames by the wadi', c: 'Burgundy folded frames stand one behind another on the lawn beside the wadi, with a paved path and painted panels passing through them.', img: 'img/05_events.jpg', eye: [62, 9, -24], tgt: [44, 4, -49] },
+ { t: 'Inside the Pavilion', s: 'An open-air gallery', c: 'Tall painted panels on dark steel stands line both sides of the path under the burgundy frames.', img: 'img/06_events_in.jpg', eye: [38.5, 2.2, -58.5], tgt: [47, 2.8, -43] },
+ { t: 'Amphitheatre', s: 'A sunken place to gather', c: 'A burgundy upper level, stepped seating and a solid stage platform, all seated on the ground.', img: 'img/07_amph.jpg', eye: [70, 6, -14], tgt: [50, -2, 2] },
+ { t: 'Wadi Steps', s: 'Down to the water course', c: 'In the far north of the site, burgundy platforms and steps descend from the lawn toward the wadi.', img: 'img/08_wadisteps.jpg', eye: [24, 4.5, -70], tgt: [44, -1.5, -80] },
+ { t: 'Rose Arches', s: 'Shade along the walkway', c: 'Steel arches covered with climbing roses line the walkway across the lawns east of the building.', img: 'img/09_arches.jpg', eye: [21, 2.2, -2], tgt: [31, 4, 8] },
+ { t: 'Nature Garden', s: 'Flowers and reflecting pools', c: 'Flower beds edge the walks around the raised reflecting pools; the paths run flush with the lawns.', img: 'img/r05_garden.jpg', eye: [-62, 2.2, 32], tgt: [-22, 5, -8] }
+];
+let anim = null, cur = 0, playT = null;
+const list = $('chlist');
+list.innerHTML = CH.map((c, i) => `<li><button data-i="${i}"><span class="n">${String(i + 1).padStart(2, '0')}</span><span class="tt"></span></button></li>`).join('');
+list.querySelectorAll('.tt').forEach((el, i) => el.textContent = CH[i].t);
+function goChapter(i, instant) {
+  cur = (i + CH.length) % CH.length; const c = CH[cur];
+  list.querySelectorAll('button').forEach((b, j) => { b.classList.toggle('on', j === cur); b.setAttribute('aria-current', j === cur ? 'step' : 'false'); });
+  $('cno').textContent = String(cur + 1).padStart(2, '0'); $('ctt').textContent = c.t; $('csub').textContent = c.s; $('ccap').textContent = c.c;
+  $('still').src = c.img; $('stillwrap').classList.remove('on'); $('rendbtn').classList.remove('on'); $('rendbtn').textContent = 'Show render';
+  controls.autoRotate = false; $('spin').classList.remove('on');
+  const pos = new THREE.Vector3(...c.eye), tgt = new THREE.Vector3(...c.tgt);
+  if (instant || matchMedia('(prefers-reduced-motion:reduce)').matches) { camera.position.copy(pos); controls.target.copy(tgt); return; }
+  anim = { p0: camera.position.clone(), t0: controls.target.clone(), p1: pos, t1: tgt, s: performance.now() };
+}
+list.addEventListener('click', e => { const b = e.target.closest('button'); if (b && B) { stopPlay(); goChapter(+b.dataset.i); } });
+$('prev').onclick = () => { stopPlay(); goChapter(cur - 1); };
+$('next').onclick = () => { stopPlay(); goChapter(cur + 1); };
+document.addEventListener('keydown', e => { if (e.target.closest('input')) return; if (e.key === 'ArrowRight') { stopPlay(); goChapter(cur + 1); } if (e.key === 'ArrowLeft') { stopPlay(); goChapter(cur - 1); } });
+function stopPlay() { clearInterval(playT); playT = null; $('play').classList.remove('on'); $('play').textContent = 'Play tour'; }
+$('play').onclick = () => { if (playT) return stopPlay(); $('play').classList.add('on'); $('play').textContent = 'Pause'; goChapter(cur + 1); playT = setInterval(() => goChapter(cur + 1), 7000); };
+$('rendbtn').onclick = () => { const on = $('stillwrap').classList.toggle('on'); $('rendbtn').classList.toggle('on', on); $('rendbtn').textContent = on ? 'Back to live model' : 'Show render'; };
+controls.addEventListener('start', () => { anim = null; stopPlay(); });
+$('spin').onclick = () => { controls.autoRotate = !controls.autoRotate; $('spin').classList.toggle('on', controls.autoRotate); };
+$('fs').onclick = () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); } catch (_) {} };
+$('idbtn').onclick = () => $('ident').classList.add('on'); $('idclose').onclick = () => $('ident').classList.remove('on');
+const GAL = [
+ { img: 'img/r01_front.jpg', t: 'Front', c: 'The stepped building with its burgundy and white triangular panels, seen across the lawn.' },
+ { img: 'img/r02_street.jpg', t: 'From the street', c: 'Arriving along the access road, with the burgundy sculpture beside the entrance.' },
+ { img: 'img/r03_entrance.jpg', t: 'Main entrance', c: 'The ramp and the perforated triangular frame in front of the glazed atrium.' },
+ { img: 'img/r04_atrium.jpg', t: 'Atrium screen', c: 'The Murtaqa sign above the triangular panels on the atrium glass.' },
+ { img: 'img/r05_garden.jpg', t: 'Building and garden', c: 'The building behind the reflecting pools of the nature garden.' }
+];
+let gi = 0;
+$('thumbs').innerHTML = GAL.map((g, i) => `<button data-i="${i}" aria-label="${g.t}"><img src="${g.img}" alt="" loading="lazy"></button>`).join('');
+function showGal(i) { gi = (i + GAL.length) % GAL.length; const g = GAL[gi]; $('galimg').src = g.img; $('galimg').alt = g.t + ' render';
+  $('galcap').innerHTML = ''; const b = document.createElement('b'); b.textContent = g.t.toUpperCase(); $('galcap').append(b, document.createTextNode(g.c));
+  $('thumbs').querySelectorAll('button').forEach((t, j) => t.classList.toggle('on', j === gi)); }
+$('thumbs').onclick = e => { const t = e.target.closest('button'); if (t) showGal(+t.dataset.i); };
+$('galprev').onclick = () => showGal(gi - 1); $('galnext').onclick = () => showGal(gi + 1);
+$('galbtn').onclick = () => { showGal(gi); $('gal').classList.add('on'); }; $('galclose').onclick = () => $('gal').classList.remove('on');
+$('gal').addEventListener('click', e => { if (e.target.id === 'gal') $('gal').classList.remove('on'); });
+document.addEventListener('keydown', e => { if (!$('gal').classList.contains('on')) return; if (e.key === 'Escape') $('gal').classList.remove('on'); if (e.key === 'ArrowRight') { e.stopImmediatePropagation(); showGal(gi + 1); } if (e.key === 'ArrowLeft') { e.stopImmediatePropagation(); showGal(gi - 1); } }, true);
+
+// ---- people -------------------------------------------------------------
+const walkers = [];
+const PG = {
+  thigh: new THREE.CapsuleGeometry(0.072, 0.36, 4, 10).translate(0, -0.23, 0),
+  shin: new THREE.CapsuleGeometry(0.052, 0.36, 4, 10).translate(0, -0.22, 0),
+  foot: new THREE.SphereGeometry(0.06, 10, 8).scale(0.8, 0.55, 1.9),
+  uarm: new THREE.CapsuleGeometry(0.045, 0.24, 4, 8).translate(0, -0.15, 0),
+  farm: new THREE.CapsuleGeometry(0.036, 0.24, 4, 8).translate(0, -0.15, 0),
+  torso: new THREE.SphereGeometry(1, 20, 14).scale(0.19, 0.27, 0.12),
+  pelvis: new THREE.SphereGeometry(1, 18, 12).scale(0.165, 0.12, 0.115),
+  neck: new THREE.CylinderGeometry(0.045, 0.05, 0.12, 10),
+  head: new THREE.SphereGeometry(1, 18, 14).scale(0.085, 0.112, 0.1)
+};
+const PEOPLE_MAT = new THREE.MeshStandardMaterial({ color: 0xf6f5f2, roughness: 0.8, metalness: 0 });
+function limb(parent, g1, g2, x, y, z, len1) {
+  const top = new THREE.Group(); top.position.set(x, y, z); parent.add(top);
+  top.add(new THREE.Mesh(g1, PEOPLE_MAT));
+  const knee = new THREE.Group(); knee.position.y = -len1; top.add(knee);
+  knee.add(new THREE.Mesh(g2, PEOPLE_MAT));
+  return { top, knee };
+}
+function person(rnd, seated) {
+  const g = new THREE.Group(), s = 0.93 + rnd() * 0.13;
+  const body = new THREE.Group(); g.add(body);
+  const legs = [], arms = [];
+  for (const side of [-1, 1]) {
+    const L = limb(body, PG.thigh, PG.shin, side * 0.09, 0.92, 0, 0.46);
+    const f = new THREE.Mesh(PG.foot, PEOPLE_MAT); f.position.set(0, -0.44, 0.06); L.knee.add(f);
+    legs.push(L);
+  }
+  const pel = new THREE.Mesh(PG.pelvis, PEOPLE_MAT); pel.position.y = 0.96; body.add(pel);
+  const tor = new THREE.Mesh(PG.torso, PEOPLE_MAT); tor.position.y = 1.24; body.add(tor);
+  const nk = new THREE.Mesh(PG.neck, PEOPLE_MAT); nk.position.y = 1.5; body.add(nk);
+  const hd = new THREE.Mesh(PG.head, PEOPLE_MAT); hd.position.set(0, 1.64, 0.01); body.add(hd);
+  for (const side of [-1, 1]) {
+    const A = limb(body, PG.uarm, PG.farm, side * 0.205, 1.43, 0, 0.3); A.top.rotation.z = side * 0.06; arms.push(A);
+  }
+  if (seated) {
+    body.position.y = -0.78;
+    legs.forEach(L => { L.top.rotation.x = -Math.PI / 2; L.knee.rotation.x = Math.PI / 2; });
+    arms.forEach(A => { A.top.rotation.x = -0.35; A.knee.rotation.x = -0.9; });
+  }
+  g.scale.setScalar(s);
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
+  return { g, legs, arms };
+}
+async function addPeople() {
+  let P;
+  try { P = await (await fetch('people.json')).json(); } catch (_) { return; }
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const grp = new THREE.Group();
+  for (const p of P) {
+    if (p.k === 'walk') {
+      const m = person(rnd, false), a = new THREE.Vector3(...p.a), b = new THREE.Vector3(...p.b);
+      const len = a.distanceTo(b); grp.add(m.g);
+      walkers.push({ ...m, a, b, len, t: p.t * 2, sp: (1.15 + rnd() * 0.35) / Math.max(len, 1) });
+    } else {
+      const m = person(rnd, p.k === 'sit');
+      m.g.position.set(...p.p);
+      
+      m.g.rotation.y = Math.atan2(Math.cos(p.r), -Math.sin(p.r));
+      if (p.k === 'stand') m.arms.forEach((a, i) => { a.top.rotation.x = (i ? 0.08 : -0.12); a.knee.rotation.x = -0.15; });
+      grp.add(m.g);
+    }
+  }
+  scene.add(grp);
+}
+function stepPeople(dt) {
+  for (const w of walkers) {
+    w.t = (w.t + dt * w.sp) % 2;
+    const f = w.t < 1 ? w.t : 2 - w.t;
+    w.g.position.lerpVectors(w.a, w.b, f);
+    const dx = (w.b.x - w.a.x) * (w.t < 1 ? 1 : -1), dz = (w.b.z - w.a.z) * (w.t < 1 ? 1 : -1);
+    w.g.rotation.y = Math.atan2(dx, dz);
+    const ph = w.t * w.len * 3.4, sw = Math.sin(ph) * 0.42;
+    w.legs[0].top.rotation.x = sw; w.legs[1].top.rotation.x = -sw;
+    w.legs[0].knee.rotation.x = Math.max(0, -Math.cos(ph)) * 0.55; w.legs[1].knee.rotation.x = Math.max(0, Math.cos(ph)) * 0.55;
+    w.arms[0].top.rotation.x = -sw * 0.8; w.arms[1].top.rotation.x = sw * 0.8;
+    w.arms[0].knee.rotation.x = -0.25; w.arms[1].knee.rotation.x = -0.25;
+    w.g.position.y += Math.abs(Math.cos(ph)) * 0.03;
+  }
+}
+
+async function inflate(buf) {
+  const s = new Blob([buf]).stream().pipeThrough(new DecompressionStream('deflate'));
+  return new Response(s).arrayBuffer();
+}
+async function load() {
+  const H = await (await fetch('model.json')).json();
+  const total = H.b64len;
+  const res = await fetch('model-data.txt');
+  if (!res.ok) throw new Error('model data ' + res.status);
+  const rd = res.body.getReader(); const txt = new Uint8Array(total); let got = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; txt.set(value.subarray(0, Math.max(0, total - got)), got); got += value.length;
+    $('bar').style.width = Math.min(85, got / total * 85) + '%'; $('lt').textContent = `${(Math.min(got, total) / 1e6).toFixed(1)} of ${(total / 1e6).toFixed(1)} MB`; }
+  const bs = atob(new TextDecoder().decode(txt));
+  const bin = new Uint8Array(bs.length); for (let i = 0; i < bs.length; i++) bin[i] = bs.charCodeAt(i);
+  $('lt').textContent = 'Building the model…';
+  const group = new THREE.Group();
+  let n = 0;
+  for (const m of H.meshes) {
+    const raw = await inflate(bin.subarray(m.off, m.off + m.len));
+    const nv = m.nv, ni = m.ni;
+    const q = new Uint16Array(raw, 0, nv * 3), p = new Float32Array(nv * 3);
+    for (let i = 0; i < nv; i++) { p[i*3] = q[i*3] * m.scale[0] + m.min[0]; p[i*3+1] = q[i*3+1] * m.scale[1] + m.min[1]; p[i*3+2] = q[i*3+2] * m.scale[2] + m.min[2]; }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(raw.slice(nv * 6, nv * 9)), 3, true));
+    g.setIndex(new THREE.BufferAttribute(new Uint32Array(raw.slice(nv * 9, nv * 9 + ni * 4)), 1));
+    if (m.vc) g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(raw.slice(nv * 9 + ni * 4)), 3, true));
+    g.computeBoundingSphere();
+    const glass = m.opacity < 1;
+    const mat = new THREE.MeshStandardMaterial({ color: m.color, roughness: m.rough, metalness: m.metal, side: THREE.DoubleSide, vertexColors: !!m.vc,
+      transparent: glass, opacity: m.opacity, depthWrite: !glass, envMapIntensity: glass ? 1.6 : 1 });
+    const mesh = new THREE.Mesh(g, mat);
+    mesh.castShadow = !glass; mesh.receiveShadow = true; if (glass) mesh.renderOrder = 2;
+    group.add(mesh);
+    $('bar').style.width = (85 + (++n / H.meshes.length) * 15) + '%';
+  }
+  scene.add(group);
+  B = H.building; C.set((B.min[0] + B.max[0]) / 2, 0, (B.min[2] + B.max[2]) / 2);
+  await addPeople();
+  const sc = sunL.shadow.camera; sc.left = sc.bottom = -95; sc.right = sc.top = 95; sc.near = 10; sc.far = 420; sc.updateProjectionMatrix();
+  setSun(+$('tod').value); goChapter(0, true);
+  $('load').classList.add('done');
+}
+load().catch(e => { console.error(e); fail('The 3D model could not be loaded. Please refresh the page.'); });
+
+const ease = x => x < .5 ? 4 * x * x * x : 1 - ((-2 * x + 2) ** 3) / 2;
+let last = performance.now();
+const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+renderer.setAnimationLoop(now => {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (!still) stepPeople(dt);
+  if (anim) { const k = Math.min(1, (now - anim.s) / 1400), e = ease(k);
+    camera.position.lerpVectors(anim.p0, anim.p1, e); controls.target.lerpVectors(anim.t0, anim.t1, e); if (k >= 1) anim = null; }
+  controls.update();
+  renderer.render(scene, camera);
+});
+}
+</script>
+</body>
+</html>
